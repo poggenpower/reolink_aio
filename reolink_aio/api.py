@@ -2226,8 +2226,6 @@ class Host:
             elif map_res:
                 self.map_host_json_response(json_data)
 
-        return
-
     async def get_states(self, cmd_list: typings.cmd_list_type = None, wake: bool | dict = True) -> None:
         body = []
         channels = []
@@ -4714,7 +4712,8 @@ class Host:
             params["id"] = patrol
 
         if sub_channel is not None:
-            return await self.baichuan.set_ptz_command(sub_channel=sub_channel, **params)
+            await self.baichuan.set_ptz_command(sub_channel=sub_channel, **params)
+            return
 
         body: typings.reolink_json = [
             {
@@ -4768,7 +4767,8 @@ class Host:
             params["timeout"] = time
 
         if sub_channel is not None:
-            return await self.baichuan.set_ptz_guard(PtzGuard=params, sub_channel=sub_channel)
+            await self.baichuan.set_ptz_guard(PtzGuard=params, sub_channel=sub_channel)
+            return
 
         body: typings.reolink_json = [{"cmd": "SetPtzGuard", "action": 0, "param": {"PtzGuard": params}}]
         await self.send_setting(body)
@@ -4779,7 +4779,8 @@ class Host:
             raise InvalidParameterError(f"ptz_callibrate: no camera connected to channel '{channel}'")
 
         if sub_channel is not None:
-            return await self.baichuan.ptz_callibrate(channel, sub_channel)
+            await self.baichuan.ptz_callibrate(channel, sub_channel)
+            return
 
         body: typings.reolink_json = [{"cmd": "PtzCheck", "action": 0, "param": {"channel": channel}}]
         await self.send_setting(body)
@@ -6945,7 +6946,8 @@ class Host:
             if not retry:
                 _LOGGER.debug("Reolink %s subscribe error: %s", sub_type, str(err))
                 await self.unsubscribe_all(sub_type)
-                return await self.subscribe(webhook_url, sub_type, retry=True)
+                await self.subscribe(webhook_url, sub_type, retry=True)
+                return
             raise SubscriptionError(f"Host {self._host}:{self._port}: failed to subscribe {sub_type}: {str(err)}") from err
         root = XML.fromstring(response)
 
@@ -6953,14 +6955,16 @@ class Host:
         if address_element is None:
             if not retry:
                 await self.unsubscribe_all(sub_type)
-                return await self.subscribe(webhook_url, sub_type, retry=True)
+                await self.subscribe(webhook_url, sub_type, retry=True)
+                return
             raise SubscriptionError(f"Host {self._host}:{self._port}: failed to subscribe {sub_type}, could not find subscription manager url")
         sub_manager_url = address_element.text
 
         if sub_manager_url is None:
             if not retry:
                 await self.unsubscribe_all(sub_type)
-                return await self.subscribe(webhook_url, sub_type, retry=True)
+                await self.subscribe(webhook_url, sub_type, retry=True)
+                return
             raise SubscriptionError(f"Host {self._host}:{self._port}: failed to subscribe {sub_type}, subscription manager url not available")
         self._subscription_manager_url[sub_type] = sub_manager_url
 
@@ -6968,14 +6972,16 @@ class Host:
         if current_time_element is None:
             if not retry:
                 await self.unsubscribe_all(sub_type)
-                return await self.subscribe(webhook_url, sub_type, retry=True)
+                await self.subscribe(webhook_url, sub_type, retry=True)
+                return
             raise SubscriptionError(f"Host {self._host}:{self._port}: failed to subscribe {sub_type}, could not find CurrentTime")
         remote_time = self.convert_time(current_time_element.text)
 
         if remote_time is None:
             if not retry:
                 await self.unsubscribe_all(sub_type)
-                return await self.subscribe(webhook_url, sub_type, retry=True)
+                await self.subscribe(webhook_url, sub_type, retry=True)
+                return
             raise SubscriptionError(f"Host {self._host}:{self._port}: failed to subscribe {sub_type}, CurrentTime not available")
 
         self._subscription_time_difference[sub_type] = await self.calc_time_difference(local_time, remote_time)
@@ -6984,7 +6990,8 @@ class Host:
         if termination_time_element is None:
             if not retry:
                 await self.unsubscribe_all(sub_type)
-                return await self.subscribe(webhook_url, sub_type, retry=True)
+                await self.subscribe(webhook_url, sub_type, retry=True)
+                return
             raise SubscriptionError(f"Host {self._host}:{self._port}: failed to subscribe {sub_type}, could not find TerminationTime")
 
         termination_time = self.convert_time(termination_time_element.text)
@@ -7001,8 +7008,6 @@ class Host:
             self._subscription_time_difference[sub_type],
             self._subscription_termination_time[sub_type].strftime("%Y-%m-%d %H:%M"),
         )
-
-        return
 
     async def renew(self, sub_type: Literal[SubType.push, SubType.long_poll] = SubType.push) -> None:
         """Renew the ONVIF event subscription."""
@@ -7063,8 +7068,6 @@ class Host:
             self._subscription_time_difference[sub_type],
             self._subscription_termination_time[sub_type].strftime("%Y-%m-%d %H:%M"),
         )
-
-        return
 
     async def pull_point_request(self) -> list[int] | None:
         """Request message from ONVIF pull point."""
@@ -7130,7 +7133,6 @@ class Host:
 
         self._subscription_termination_time.pop(sub_type, None)
         self._subscription_time_difference.pop(sub_type, None)
-        return
 
     async def unsubscribe_all(self, sub_type: SubType = SubType.all) -> None:
         """Unsubscribe from ONVIF events. Normally only needed during entry initialization/setup, to free possibly dangling subscriptions."""
@@ -7152,8 +7154,6 @@ class Host:
                     await self.subscription_send(headers, xml)
                 except ReolinkError as err:
                     _LOGGER.debug("Expected error from unsubscribing all: %s", str(err))
-
-        return
 
     async def ONVIF_event_callback(self, data: str, root: XML.Element | None = None) -> list[int] | None:
         """Handle incoming ONVIF event from the webhook called by the Reolink device."""
